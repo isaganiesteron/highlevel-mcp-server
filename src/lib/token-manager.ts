@@ -229,8 +229,7 @@ export async function getAccessToken(
 		console.error(`Failed to persist refreshed token for ${locationId}:`, updateError.message);
 	}
 
-	const accessTokenEnd = refreshed.access_token.slice(-8);
-	console.log(`Refreshed access token for location ${locationId} ends with ...${accessTokenEnd}`);
+	console.log(`Refreshed access token for location ${locationId}`);
 
 	return {
 		accessToken: refreshed.access_token,

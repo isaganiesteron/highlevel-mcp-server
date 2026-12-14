@@ -841,7 +841,8 @@ const conversationsTools: Tool[] = [
 			const limit = 100;
 			const RATE_LIMIT_DELAY_MS = 150;
 			const allMessages: unknown[] = [];
-			let startAfter: string | undefined = undefined;
+			let lastMessageId: string | undefined = undefined;
+			const seenMessageIds = new Set<string>();
 			let hasMore = true;
 			let pageCount = 0;
 			const maxPages = 1000;
@@ -857,12 +858,12 @@ const conversationsTools: Tool[] = [
 							locationId: context.locationId,
 							limit: limit 
 						};
-						if (startAfter) {
-							queryParams.startAfter = startAfter;
+						if (lastMessageId) {
+							queryParams.lastMessageId = lastMessageId;
 						}
 
 						const pageResponse = await makeHighLevelRequest<{ 
-							messages?: unknown[]; 
+							messages?: unknown[] | { messages?: unknown[]; lastMessageId?: string; nextPage?: boolean };
 							data?: unknown[];
 							meta?: { 
 								nextPage?: number | null;
@@ -902,17 +903,24 @@ const conversationsTools: Tool[] = [
 							break;
 						}
 
+						for (const message of pageMessages) {
+							const item = message as { id?: string; _id?: string };
+							const id = item.id || item._id;
+							if (id && seenMessageIds.has(id)) throw new Error('HighLevel repeated a message page; complete history cannot be verified.');
+							if (id) seenMessageIds.add(id);
+						}
 						allMessages.push(...pageMessages);
 						
-						if (pageMessages.length < limit) {
+						const messagePage = !Array.isArray(pageResponse.messages) ? pageResponse.messages : undefined;
+						if (messagePage?.nextPage === false || (messagePage?.nextPage !== true && pageMessages.length < limit)) {
 							hasMore = false;
 							break;
 						}
 
-						const nextCursor = pageResponse.meta?.startAfter || pageResponse.meta?.startAfterId;
+						const nextCursor = messagePage?.lastMessageId || pageResponse.meta?.startAfter || pageResponse.meta?.startAfterId;
 						
 						if (nextCursor) {
-							startAfter = nextCursor;
+							lastMessageId = nextCursor;
 							hasMore = true;
 							pageCount++;
 						} else {
@@ -920,11 +928,11 @@ const conversationsTools: Tool[] = [
 							const lastMsgId = lastMsg.id || lastMsg._id;
 							
 							if (lastMsgId) {
-								if (startAfter === lastMsgId) {
+								if (lastMessageId === lastMsgId) {
 									hasMore = false;
 									break;
 								}
-								startAfter = lastMsgId;
+								lastMessageId = lastMsgId;
 								hasMore = true;
 								pageCount++;
 							} else {
@@ -939,6 +947,7 @@ const conversationsTools: Tool[] = [
 						throw error;
 					}
 				}
+				if (hasMore) throw new Error('HighLevel message page limit reached; complete history cannot be verified.');
 			} catch (error) {
 				if (allMessages.length > 0) {
 					return createErrorResult(`Error: ${error instanceof Error ? error.message : 'Unknown error'}. Fetched ${allMessages.length} message(s) before error.`);

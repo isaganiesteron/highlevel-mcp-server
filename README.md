@@ -570,3 +570,26 @@ MIT License - see [LICENSE](LICENSE) file for details
 ---
 
 **Built with ❤️ by [Isagani Esteron](https://github.com/isaganiesteron) at [Contractor Scale](https://contractorscale.com)**
+
+## Location response and logging repair (14 December 2026)
+
+`locations_get-location` unwraps HighLevel v2's `{ location, traceId }` response
+before formatting; a successful HTTP request must retain the returned location
+identity and timezone. Bare location objects remain supported. Request logs retain
+method/path/status/timing but exclude authorization headers, full query URLs,
+response payloads and token fragments.
+
+Run the focused regression checks without installing dependencies on Node22.24+:
+
+```sh
+node --experimental-strip-types --test test/location-response.test.mjs test/message-pagination.test.mjs
+```
+
+The stock `test/index.spec.ts` is the original Hello World template; it is not
+representative MCP acceptance. Verify the deployed18-tool catalog and a scoped
+location read separately.
+
+Conversation message pagination uses the provider's `lastMessageId` query cursor
+and nested continuation metadata. Repeated message IDs and exhausted page limits
+fail explicitly instead of reporting incomplete or duplicate history. Explicit
+continuation metadata takes priority over page length.

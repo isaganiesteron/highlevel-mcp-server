@@ -102,8 +102,6 @@ export async function makeHighLevelRequest<T = unknown>(context: ClientContext, 
 	}
 
 	console.log(`HighLevel API ${options.method} ${options.endpoint}`);
-	console.log(`Full URL: ${url}`);
-	console.log(`Headers:`, JSON.stringify(headers, null, 2));
 
 	const startTime = Date.now();
 	let response: Response;
@@ -137,7 +135,7 @@ export async function makeHighLevelRequest<T = unknown>(context: ClientContext, 
 	try {
 		return JSON.parse(responseText) as T;
 	} catch {
-		console.error('Failed to parse HighLevel API response:', responseText.substring(0, 500));
+		console.error('Failed to parse HighLevel API response.');
 		throw new Error('HighLevel API returned an invalid response format.');
 	}
 }
